@@ -98,12 +98,14 @@ def generate_blueprint(grid):
 
     # Map to store all horizontal Y-levels for each column x
     # Format: { x_index: {y_level_1, y_level_2, ...} }
-    column_folds = {}
+    mfolds = {}
+    vfolds = {}
 
     for x in range(size_x):
         horizon = 0
         y_prev = 0
-        levels = [] # Every strip starts with the fold at 0
+        mlevels = [] # Keep track of mountain folds
+        vlevels = [] # Keep track of valley folds
         
         for z in range(size_z):
             # step backwards from the maximum value in z
@@ -121,29 +123,39 @@ def generate_blueprint(grid):
             ax.plot([x, x+1], [v_y, v_y], color='blue', lw=2)
             ax.plot([x, x+1], [m_y, m_y], color='red', lw=2)
 
-            levels.append(v_y)
-            levels.append(m_y)
+            vlevels.append(v_y)
+            mlevels.append(m_y)
             horizon += (y_val - y_prev)
             y_prev = y_val
         
         ax.plot([x, x+1], [horizon, horizon], color='blue', lw=2)
-        levels.append(horizon)
-        column_folds[x] = levels
+        vlevels.append(horizon)
+        mfolds[x] = mlevels
+        vfolds[x] = vlevels
 
     # draw cuts
+    # FYI there's a bug here, unique levels should track whether the folds are mountain or valley
+    # since there needs to be cuts at levels where mountain meets valley fold
     for x in range(1, size_x):
-        left_levels = column_folds.get(x-1, [])
-        right_levels = column_folds.get(x, [])
-        all_levels = left_levels + right_levels
-        
-        # get only levels appearing only once at this boundary
-        unique_levels = [level for level in all_levels if all_levels.count(level) == 1]
-        unique_levels.sort()
+        mleft = mfolds.get(x-1, [])
+        vleft = vfolds.get(x-1, [])
+        mright = mfolds.get(x, [])
+        vright = vfolds.get(x, [])
+        m = mleft + mright
+        v = vleft + vright
 
-        if len(unique_levels) < 2:
+        # deduplicate levels
+        deduplicated_levels = list(set(m+v))
+        deduplicated_levels.sort()
+
+        if len(deduplicated_levels) < 2:
             continue
-
-        ax.plot([x, x], [unique_levels[0], unique_levels[-1]], color='black', lw=2)
+        
+        for i in range(len(deduplicated_levels) - 1):
+            lower_level = deduplicated_levels[i]
+            upper_level = deduplicated_levels[i+1]
+            if (m.count(lower_level) == 1 or v.count(lower_level) == 1) and (m.count(upper_level) == 1 or v.count(upper_level) == 1):
+                ax.plot([x, x], [lower_level, upper_level], color='black', lw=2)
 
     ax.set_aspect('equal')
     ax.axhline(0, color='grey', alpha=0.3)
